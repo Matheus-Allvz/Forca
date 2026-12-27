@@ -35,7 +35,7 @@ O sistema é dividido estritamente em **Plano de Controle (Control Plane)**, **P
                                   [ Internet / Usuários ]
                                              │
                                 HTTPS :443   │ Caddy Ingress (Host)
-                         [ forward_auth @ vps-auth-gateway :8099 ]
+                         [ forward_auth @ portal (gateway)  :8100 ]
                                              ▼
        ┌─────────────────────────────────────┴─────────────────────────────────────┐
        │                                                                           │
@@ -57,8 +57,8 @@ Data Plane Nominal                     Data Plane Nominal                     (C
 
 ### 1. Ingress & Roteamento de Borda (Caddy)
 * **Active Health Checking:** O proxy reverso Caddy monitora a porta `:8088` dos controladores a cada 1 segundo. Se o `ctrl-primary` falhar, comuta o tráfego de controle instantaneamente para o `ctrl-backup` (`lb_policy first`) sem retornar erro 502/503.
-* **Isolamento de Perímetro:** Rotas `/internal/*` são bloqueadas diretamente na borda (HTTP 403) para requisições externas.
-* **Proteção de Operações:** Rotas administrativas (`/ops*` e `/api/admin/*`) são protegidas via `forward_auth` pelo gateway de autenticação perimetral.
+* **Isolamento de Perímetro:** Rotas `/internal/*` são bloqueadas diretamente na borda (HTTP 403) para requisições externas. Dos servidores de partida (`/servers/<nó>/*`), só `/socket.io/*` é público.
+* **Proteção de Operações:** Rotas administrativas (`/ops*` e `/api/admin/*`) são protegidas via `forward_auth` pelo portal de login.
 
 ### 2. Plano de Controle (Control Plane HA)
 * **Controladores em Containers LXC:** `ctrl-primary` (10.10.10.10) e `ctrl-backup` (10.10.10.20).
@@ -167,11 +167,7 @@ Toda a infraestrutura de produção está codificada e versionada na pasta [`inf
    ```bash
    ./infra/cluster/apply_ops_cluster.sh
    ```
-4. **Configuração de Borda Caddy & Autenticação:**
-   ```bash
-   sudo ./infra/caddy/update_caddyfile.sh
-   sudo python3 ./infra/security/apply_auth_rules.py
-   ```
+4. **Configuração de Borda Caddy & Autenticação:** o bloco `forca.matheus-alves.dev` é mantido no Caddyfile da VPS, fora deste repositório.
 5. **Ativação do Auto-Healing:**
    ```bash
    sudo systemctl enable --now forca-auto-heal.service
@@ -197,9 +193,7 @@ Toda a infraestrutura de produção está codificada e versionada na pasta [`inf
 ├── infra/                    # Infraestrutura como Código (IaC) do Cluster
 │   ├── incus/               # Scripts de setup de rede e templates de containers
 │   ├── cluster/             # Provisionamento de controladores e workers
-│   ├── systemd/             # Units de serviço do controller, gameservers e auto-heal
-│   ├── caddy/               # Roteamento de borda, proxies e bloqueios
-│   └── security/            # Regras e scripts de isolamento de perímetro
+│   └── systemd/             # Units de serviço do controller, gameservers e auto-heal
 ├── docs/                     # Documentação de Engenharia e Arquitetura
 │   ├── OPERATIONS_RUNBOOK.md# Manual de operações, rotinas de SRE e manutenção
 │   ├── ARCHITECTURE_SPEC.md # Especificação detalhada da arquitetura distribuída

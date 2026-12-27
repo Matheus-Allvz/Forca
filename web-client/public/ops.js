@@ -298,6 +298,7 @@
       if (response.ok) {
         const data = await response.json();
         if (data.operator && data.operator !== "sistema") {
+          state.operator.id = data.operator;
           state.operator.isAuthenticated = true;
           if (data.operatorName) {
             state.operator.name = data.operatorName;
@@ -609,8 +610,6 @@
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "X-Auth-Email": state.operator.email,
-            "X-Auth-User": state.operator.name,
           },
           body: JSON.stringify(preset.payload),
         });
@@ -1160,7 +1159,7 @@
       html += `
         <button type="button" class="annotation-pill ${pillClass}" data-incident="${ann.incidentId}" title="Clique para abrir análise forense detalhada passo a passo">
           <span>${icon}</span>
-          <span>${ann.label || ann.node}</span>
+          <span>${escapeHtml(ann.label || ann.node)}</span>
           <span style="opacity: 0.7; font-size: 0.68rem;">${timeStr}</span>
         </button>
       `;
@@ -1213,7 +1212,7 @@
     }
 
     if (DOM.fkpiMttr) DOM.fkpiMttr.textContent = `${inc.totalMttrSeconds || 1.37}s`;
-    if (DOM.fkpiOperator) DOM.fkpiOperator.textContent = inc.operator || "sistema";
+    if (DOM.fkpiOperator) DOM.fkpiOperator.textContent = inc.operator === state.operator.id ? state.operator.name : (inc.operator || "sistema");
     if (DOM.fkpiAction) DOM.fkpiAction.textContent = inc.type || "kill-node";
     if (DOM.fkpiQuorum) DOM.fkpiQuorum.textContent = inc.targetNode?.includes("ctrl") ? "Failover Ativado" : "Preservado (4 Nós)";
 
@@ -1228,10 +1227,10 @@
             <div class="forensic-step-icon">${icon}</div>
             <div class="forensic-step-content">
               <div class="forensic-step-header">
-                <span class="forensic-step-title">${st.label}</span>
+                <span class="forensic-step-title">${escapeHtml(st.label)}</span>
                 <span class="forensic-step-time">+${st.elapsedMs}ms (${timeFormatted})</span>
               </div>
-              <div class="forensic-step-desc">${st.detail}</div>
+              <div class="forensic-step-desc">${escapeHtml(st.detail)}</div>
             </div>
           </div>
         `;
@@ -1513,6 +1512,7 @@
 
         // 1. Atualiza Operador
         if (telemetry.operator && telemetry.operator !== "sistema") {
+          state.operator.id = telemetry.operator;
           state.operator.isAuthenticated = true;
           if (telemetry.operatorName) {
             state.operator.name = telemetry.operatorName;
@@ -1784,7 +1784,7 @@
       { cat: "failover", msg: "[FENCING] Fencing Token ativo com epoch #1. Lease lock validado em /run/forca-cluster.", t: new Date(Date.now() - 32000).toISOString() },
       { cat: "jogo", msg: "[LOBBY] Orquestrador Ativo pronto para pareamento de partidas 1v1.", t: new Date(Date.now() - 25000).toISOString() },
       { cat: "caos", msg: "[CHAOS ENGINE] Injetor de falhas conectado com sucesso ao cluster Incus.", t: new Date(Date.now() - 15000).toISOString() },
-      { cat: "info", msg: `[SRE LOGIN] Operador autenticado com sucesso via VPS Auth Gateway (${state.operator.email}).`, t: new Date().toISOString() },
+      { cat: "info", msg: `[SRE LOGIN] Operador autenticado com sucesso via Portal Allvz (${state.operator.email}).`, t: new Date().toISOString() },
     ];
 
     for (const s of seeds) {
