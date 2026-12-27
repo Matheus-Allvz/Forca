@@ -1,5 +1,6 @@
 const assert = require("assert");
 const http = require("http");
+process.env.RANKING_FILE = require("path").join(require("os").tmpdir(), `ranking-teste-${process.pid}.json`);
 const { app, io, eventosRecentes, servidoresRegistrados, partidas, filaDeEspera, registrarEvento, verificarHeartbeatsExpirados, obterServidoresSaudaveis } = require("./server");
 
 process.env.NODE_ENV = "test";
@@ -275,8 +276,55 @@ async function runTests() {
     console.log("  ✓ Buffer circular de 200 itens validado com sucesso!");
     console.log("  ✓ Emissão de ops-event via Socket.IO validada com sucesso!");
 
+    // ------------------------------------------------------------------
+    // TESTE 7: Quem operou e os segredos da partida nao saem nas rotas publicas
+    // ------------------------------------------------------------------
+    console.log("\n[7/7] Testando identidade do portal e saidas publicas...");
+    const ID = "0b6e1c1e-1111-4222-8333-444455556666";
+    const doPortal = { "X-Auth-UserId": ID, "X-Auth-Email": "jo%C3%A3o%40example.com", "X-Auth-User": "Jo%C3%A3o%20Silva" };
+    const emitidos = [];
+    const emitOriginal = io.emit;
+    io.emit = (...args) => { emitidos.push(args); return emitOriginal.apply(io, args); };
+
+    const tel = (await httpRequest(testServer, { path: "/api/admin/telemetry", headers: doPortal })).body;
+    assert.deepStrictEqual([tel.operator, tel.operatorEmail, tel.operatorName], [ID, "joão@example.com", "João Silva"]);
+    const telRuim = await httpRequest(testServer, { path: "/api/admin/telemetry", headers: { "X-Auth-User": "100%" } });
+    assert.strictEqual(telRuim.body.operatorName, "100%", "Nome mal codificado nao pode derrubar a rota");
+
+    for (const acao of ["kill-node", "heal"]) {
+      const r = await httpRequest(testServer, { path: `/api/admin/chaos/${acao}`, method: "POST", headers: doPortal }, { node: "game-node-1" });
+      assert.strictEqual(r.statusCode, 200);
+    }
+    const admin = await httpRequest(testServer, { path: "/api/admin/events" });
+    assert(admin.body.some((e) => e.operator === ID && e.details.operator === ID), "O painel precisa saber quem operou");
+
+    partidas.clear();
+    partidas.set("game-publica", {
+      gameId: "game-publica", serverId: "node1-game-server-4001", status: "playing", createdAt: Date.now(),
+      snapshot: { word: "PALAVRASECRETA", players: [{ playerId: "p1", reconnectToken: "token-secreto" }] }
+    });
+    const metricas = await httpRequest(testServer, { path: "/metrics" });
+    const publico = JSON.stringify(metricas.body) + JSON.stringify(emitidos);
+    assert(emitidos.some(([nome]) => nome === "ops-event") && emitidos.some(([nome]) => nome === "lifecycle-event"));
+    for (const segredo of [ID, "operator", "example.com", "PALAVRASECRETA", "token-secreto"]) {
+      assert(!publico.includes(segredo), `Saida publica contem ${segredo}`);
+    }
+    assert.strictEqual(metricas.body.games.find((g) => g.gameId === "game-publica").hasSnapshot, true);
+    assert.strictEqual(metricas.headers["access-control-allow-origin"], undefined, "Nenhuma outra origem le as respostas");
+    partidas.delete("game-publica");
+
+    // O socket do jogo e publico: cabecalho enviado pelo jogador nao vira operador.
+    const tratadores = {};
+    const socketFalso = { id: "s1", data: {}, handshake: { headers: doPortal }, emit() {}, on(nome, fn) { tratadores[nome] = fn; } };
+    io.sockets.listeners("connection")[0](socketFalso);
+    await tratadores["join-lobby"]({ playerName: "Visitante" });
+    const entrada = eventosRecentes.find((e) => e.message === "Visitante entrou no lobby.");
+    assert.strictEqual(entrada.operator, "jogador");
+    io.emit = emitOriginal;
+    console.log("  ✓ Operador, palavra e token fora das saidas publicas!");
+
     console.log("\n=======================================================");
-    console.log(">>> TODOS OS 6 TESTES PASSARAM COM 100% DE SUCESSO! <<<");
+    console.log(">>> TODOS OS 7 TESTES PASSARAM COM 100% DE SUCESSO! <<<");
     console.log("=======================================================\n");
   } finally {
     testServer.close();

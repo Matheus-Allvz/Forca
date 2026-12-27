@@ -126,6 +126,7 @@ function gerarApelidoAleatorio() {
 
 botaoNomeAleatorio?.addEventListener("click", gerarApelidoAleatorio);
 
+const escapar = (valor) => String(valor ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const socketController = io({ autoConnect: false });
 let sessao = carregarJson(chaveSessao);
 let deveEntrarDiretoNaFila = new URLSearchParams(window.location.search).get("playAgain") === "1";
@@ -209,7 +210,7 @@ function renderizarPodium(jogadores) {
   containerPodium.innerHTML = top3.map((jogador, index) => `
     <article class="podium-card ${classes[index]}">
       <div class="podium-rank">${medalhas[index]}</div>
-      <div class="podium-name">${jogador.playerName}</div>
+      <div class="podium-name">${escapar(jogador.playerName)}</div>
       <div class="podium-stats">${jogador.wins} vitórias • ${jogador.games} partidas</div>
       <div class="podium-badge">${jogador.winRate}% de vitórias</div>
     </article>
@@ -236,7 +237,7 @@ function renderizarRanking(jogadores) {
         <td><strong>#${indice + 1}</strong></td>
         <td>
           <span style="display: inline-flex; align-items: center; gap: 8px;">
-            ${jogador.playerName}
+            ${escapar(jogador.playerName)}
             ${isCurrentUser ? '<span class="badge" style="font-size: 0.65rem; padding: 2px 6px;">Você</span>' : ''}
           </span>
         </td>
@@ -458,7 +459,7 @@ socketController.on("match-found", (payload) => {
   
   if (faixaLobby) {
     faixaLobby.className = "turn-banner active";
-    faixaLobby.innerHTML = `<span>🎮 Partida encontrada contra <strong>${payload.opponentName || "Adversário"}</strong>! Carregando...</span>`;
+    faixaLobby.innerHTML = `<span>🎮 Partida encontrada contra <strong>${escapar(payload.opponentName || "Adversário")}</strong>! Carregando...</span>`;
   }
   
   setTimeout(() => {

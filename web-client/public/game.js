@@ -297,6 +297,7 @@ function dispararConfetes() {
 }
 
 const sessao = carregarJson(chaveSessao);
+const escapar = (valor) => String(valor ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const socketController = io();
 let dadosPartida = carregarJson(chavePartida);
 let estadoAtual = null;
@@ -621,9 +622,9 @@ function renderizarJogadores(estado) {
       <div>
         <div class="player-card-header">
           <div class="player-info-row">
-            <div class="player-avatar">${inicial}</div>
+            <div class="player-avatar">${escapar(inicial)}</div>
             <div class="player-names">
-              <strong>${jogador.playerName}</strong>
+              <strong>${escapar(jogador.playerName)}</strong>
               ${isViewer ? '<span class="you-tag">Você</span>' : '<span style="font-size: 0.75rem; color: var(--text-muted);">Adversário</span>'}
             </div>
           </div>
@@ -691,7 +692,7 @@ function renderizarLetrasErradas(letras) {
   }
 
   letrasErradas.innerHTML = letras.map((letra) => `
-    <span class="wrong-chip" title="Letra incorreta">${letra.toUpperCase()}</span>
+    <span class="wrong-chip" title="Letra incorreta">${escapar(letra.toUpperCase())}</span>
   `).join("");
 }
 
@@ -699,14 +700,14 @@ function renderizarLetrasErradas(letras) {
 function renderizarTemaEDificuldade(estado) {
   if (temaPartida) {
     const temaNome = (estado.topic || "Geral").toUpperCase();
-    temaPartida.innerHTML = `🏷️ TEMA: <strong>${temaNome}</strong>`;
+    temaPartida.innerHTML = `🏷️ TEMA: <strong>${escapar(temaNome)}</strong>`;
   }
 
   if (badgeDificuldade) {
     const diff = estado.difficulty || "Médio";
     const diffLower = diff.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     badgeDificuldade.className = `arena-tag-badge difficulty-badge diff-${diffLower}`;
-    badgeDificuldade.innerHTML = `⚡ DIFICULDADE: <strong>${diff}</strong>`;
+    badgeDificuldade.innerHTML = `⚡ DIFICULDADE: <strong>${escapar(diff)}</strong>`;
   }
 }
 
@@ -747,12 +748,12 @@ function renderizarDicaConsenso(estado) {
     if (textoDica) {
       textoDica.removeAttribute("hidden");
       textoDica.style.display = "block";
-      textoDica.innerHTML = `<span>Dica: <strong style="color: #ffffff; font-weight: 800;">${hintText}</strong></span>`;
+      textoDica.innerHTML = `<span>Dica: <strong style="color: #ffffff; font-weight: 800;">${escapar(hintText)}</strong></span>`;
     }
 
     if (descDica) {
       descDica.style.display = "block";
-      descDica.innerHTML = `💡 <strong>DICA LIBERADA (2/2):</strong> <span style="color: #fef08a; font-weight: 700;">${hintText}</span>`;
+      descDica.innerHTML = `💡 <strong>DICA LIBERADA (2/2):</strong> <span style="color: #fef08a; font-weight: 700;">${escapar(hintText)}</span>`;
     }
   } else {
     hintJaRevelada = false;

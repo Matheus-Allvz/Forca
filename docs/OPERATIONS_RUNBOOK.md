@@ -106,11 +106,10 @@ O script sincroniza atomicamente:
   ```
 
 ### 4.3. Bloqueio de Acesso ou Erro 403 nas Rotas de Operação
-* As rotas `/ops*` e `/api/admin/*` são protegidas por autenticação de perímetro (`forward_auth` via `vps-auth-gateway` na porta 8099).
+* As rotas `/ops*` e `/api/admin/*` são protegidas por autenticação de perímetro (`forward_auth` pelo gateway do portal, na porta 8100).
 * Se o gateway estiver inativo:
   ```bash
-  systemctl status vps-auth-gateway
-  sudo systemctl restart vps-auth-gateway
+  docker ps --filter name=pessoal-
   ```
 
 ---

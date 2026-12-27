@@ -11,6 +11,7 @@ const botaoAtualizarManual = document.querySelector("#manual-refresh-btn");
 const botaoTema = document.querySelector("#theme-toggle");
 
 const chaveTema = "forca-distribuida-theme";
+const escapar = (valor) => String(valor ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // Gerenciamento de Tema
 function inicializarTema() {
@@ -98,7 +99,7 @@ function renderizarResumo(saude, metricas) {
 }
 
 function celula(valor) {
-  return valor ?? "-";
+  return escapar(valor ?? "-");
 }
 
 function renderizarNosCards(servidores) {
@@ -177,8 +178,8 @@ function renderizarFila(fila) {
   corpoFila.innerHTML = fila.map((entrada) => `
     <tr>
       <td><span class="badge" style="font-size: 0.8rem;">#${entrada.position}</span></td>
-      <td><strong>${entrada.playerName}</strong></td>
-      <td><code style="font-size: 0.75rem; color: var(--text-muted);">${entrada.playerId}</code></td>
+      <td><strong>${escapar(entrada.playerName)}</strong></td>
+      <td><code style="font-size: 0.75rem; color: var(--text-muted);">${escapar(entrada.playerId)}</code></td>
     </tr>
   `).join("");
 }
@@ -195,14 +196,14 @@ function renderizarPartidas(partidas) {
     const isPlaying = partida.status === "playing";
     return `
       <tr>
-        <td><code style="font-size: 0.75rem; font-weight: 700; color: var(--primary);">${partida.gameId}</code></td>
+        <td><code style="font-size: 0.75rem; font-weight: 700; color: var(--primary);">${escapar(partida.gameId)}</code></td>
         <td><span class="badge" style="font-size: 0.75rem;">${celula(partida.serverId)}</span></td>
         <td>
           <span class="status-pill ${isPlaying ? "healthy" : "down"}" style="font-size: 0.75rem;">
-            ${isPlaying ? "Em andamento" : partida.status}
+            ${isPlaying ? "Em andamento" : escapar(partida.status)}
           </span>
         </td>
-        <td><span style="font-size: 0.85rem;">${(partida.playerIds || []).join(", ") || "-"}</span></td>
+        <td><span style="font-size: 0.85rem;">${escapar((partida.playerIds || []).join(", ") || "-")}</span></td>
       </tr>
     `;
   }).join("");
@@ -218,7 +219,7 @@ function renderizarSessoes(sessoes) {
 
   corpoSessoes.innerHTML = sessoes.slice(0, 15).map((sessao) => `
     <tr>
-      <td><strong>${sessao.playerName}</strong></td>
+      <td><strong>${escapar(sessao.playerName)}</strong></td>
       <td><span class="badge" style="font-size: 0.75rem;">${sessao.status}</span></td>
       <td><code style="font-size: 0.75rem;">${celula(sessao.gameId)}</code></td>
       <td><span style="font-size: 0.85rem;">${celula(sessao.serverId)}</span></td>
@@ -249,7 +250,7 @@ function renderizarEventos(eventos) {
         <span class="badge" style="background: rgba(255,255,255,0.06); color: ${tagCor}; font-size: 0.7rem; padding: 1px 6px; margin-right: 8px;">
           ${tipo.toUpperCase()}
         </span>
-        <strong>${evento.message}</strong>
+        <strong>${escapar(evento.message)}</strong>
       </li>
     `;
   }).join("");

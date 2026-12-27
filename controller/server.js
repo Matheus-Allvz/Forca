@@ -1,5 +1,4 @@
 const express = require("express");
-const cors = require("cors");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -12,17 +11,12 @@ const incus = require("./incus");
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, {
-  cors: {
-    origin: "*"
-  }
-});
+const io = new Server(server);
 
 const porta = Number(process.env.PORT || process.env.CONTROLLER_PORT || 3000);
 const urlBasePublica = process.env.PUBLIC_BASE_URL || `http://localhost:${porta}`;
 const caminhoRanking = process.env.RANKING_FILE || path.resolve(__dirname, "./data/ranking.json");
 
-app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "../web-client/public"), {
   setHeaders: (res, filePath) => {
@@ -78,9 +72,32 @@ function extrairOperador(reqOuOperador) {
     return reqOuOperador;
   }
   if (reqOuOperador.headers) {
-    return reqOuOperador.headers["x-auth-email"] || reqOuOperador.headers["x-auth-user"] || "sistema";
+    // O id da conta nao muda; e-mail e nome so valem para o login antigo.
+    const cabecalhos = reqOuOperador.headers;
+    return cabecalhos["x-auth-userid"] || cabecalhos["x-auth-email"] || cabecalhos["x-auth-user"] || "sistema";
   }
   return "sistema";
+}
+
+// O portal envia nome e e-mail codificados, porque cabecalho HTTP nao leva acento.
+function decodificarCabecalho(valor) {
+  try {
+    return decodeURIComponent(valor || "");
+  } catch (_) {
+    return valor;
+  }
+}
+
+// /metrics e os eventos do socket sao publicos: quem operou so aparece em /api/admin.
+function semOperador(registro) {
+  if (!registro) {
+    return registro;
+  }
+  const { operator, ...publico } = registro;
+  if (publico.details) {
+    publico.details = semOperador(publico.details);
+  }
+  return publico;
 }
 
 function registrarEvento(tipo, mensagem, detalhes = {}, operadorOuReq = "sistema") {
@@ -103,7 +120,7 @@ function registrarEvento(tipo, mensagem, detalhes = {}, operadorOuReq = "sistema
   }
 
   try {
-    io.emit("ops-event", evento);
+    io.emit("ops-event", semOperador(evento));
   } catch (err) {
     console.error("ops-event emission failed:", err.message);
   }
@@ -658,13 +675,14 @@ app.get("/metrics", (_req, res) => {
       createdAtIso: new Date(session.createdAt).toISOString(),
       serverPort: session.serverPort || null
     })),
-    games: [...partidas.values()].map((game) => ({
+    // Sem o snapshot: ele traz a palavra secreta e o token de reconexao dos jogadores.
+    games: [...partidas.values()].map(({ snapshot, ...game }) => ({
       ...game,
       createdAtIso: new Date(game.createdAt).toISOString(),
       lastMigrationAtIso: game.lastMigrationAt ? new Date(game.lastMigrationAt).toISOString() : null,
-      hasSnapshot: Boolean(game.snapshot)
+      hasSnapshot: Boolean(snapshot)
     })),
-    events: eventosRecentes
+    events: eventosRecentes.map(semOperador)
   });
 });
 
@@ -808,7 +826,7 @@ function registrarMorteNo(target, action = "kill-node", operator = "sistema") {
   }
 
   try {
-    io.emit("lifecycle-event", { type: "death", incident, annotation });
+    io.emit("lifecycle-event", { type: "death", incident: semOperador(incident), annotation });
   } catch (_) {}
 
   return incident;
@@ -869,7 +887,7 @@ function registrarRenascimentoNo(target, replacement = null, operator = "sistema
   }
 
   try {
-    io.emit("lifecycle-event", { type: "birth", incident: inc, annotation });
+    io.emit("lifecycle-event", { type: "birth", incident: semOperador(inc), annotation });
   } catch (_) {}
 
   return { incident: inc, annotation };
@@ -1206,8 +1224,8 @@ app.get("/api/admin/telemetry", async (req, res) => {
   const finishedGames = [...partidas.values()].filter((g) => g && g.status === "finished").length;
   const healthyServersCount = obterServidoresSaudaveis().length;
 
-  const operatorEmail = req.headers ? (req.headers["x-auth-email"] || "") : "";
-  const operatorName = req.headers ? (req.headers["x-auth-user"] || operador) : operador;
+  const operatorEmail = decodificarCabecalho(req.headers["x-auth-email"]);
+  const operatorName = decodificarCabecalho(req.headers["x-auth-user"]) || operador;
 
   return res.json({
     timestamp: agoraIso(),
@@ -1735,7 +1753,6 @@ io.on("connection", (socket) => {
       }
     }
 
-    const operador = extrairOperador(socket.handshake);
     if (!sessao) {
       sessao = {
         playerId: gerarId("player"),
@@ -1752,12 +1769,12 @@ io.on("connection", (socket) => {
       registrarEvento("jogador_entrou", `${sessao.playerName} entrou no lobby.`, {
         playerId: sessao.playerId,
         playerName: sessao.playerName
-      }, operador);
+      }, "jogador");
     } else {
       registrarEvento("jogador_entrou", `${sessao.playerName} reconectou-se ao lobby.`, {
         playerId: sessao.playerId,
         playerName: sessao.playerName
-      }, operador);
+      }, "jogador");
     }
 
     registrarJogadorNoRanking(sessao.playerName);
